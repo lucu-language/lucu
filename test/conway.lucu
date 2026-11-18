@@ -9,13 +9,13 @@ type Board[r] = struct(
 )
 
 handle[r] fmt.ShowMultiline[Board[r]] {
-    fun write_multiline(board Board[r]) with io.Sink Fail = {
+    fun write_multiline(board Board[r], indent size) with io.Sink Fail = {
         fmt.write("-")
         for(0, board.stride) { x ->
             fmt.write("--")
         }
         fmt.write("-")
-        fmt.writeln
+        fmt.writeln_indent(indent)
 
         for(0, board.stride) { y ->
             fmt.write("|")
@@ -23,7 +23,7 @@ handle[r] fmt.ShowMultiline[Board[r]] {
                 fmt.write(if board.bytes[x + y * board.stride]^ == 1 then "[]" else "  ")
             }
             fmt.write("|")
-            fmt.writeln
+            fmt.writeln_indent(indent)
         }
 
         fmt.write("-")
@@ -118,14 +118,17 @@ fun main with Div io.StdIo random.Rng = #inline {
         board_a.bytes[1 + 2 * stride]^ = 1
     }
 
+    let indent size = 2
     loop {
-        try fmt.write_multiline(board_a)
+        try fmt.indent(indent)
+        try fmt.write_multiline(board_a, indent)
         try fmt.writeln
         io.flush
         discard io.skip_line
         board_next(board_a, board_b)
 
-        try fmt.write_multiline(board_b)
+        try fmt.indent(indent)
+        try fmt.write_multiline(board_b, indent)
         try fmt.writeln
         io.flush
         discard io.skip_line

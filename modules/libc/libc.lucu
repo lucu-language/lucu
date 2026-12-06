@@ -1,13 +1,47 @@
 import "builtin:"
 import "core:io"
+import "core:mem"
 
-effect LibC = builtin.Linked["c"] Time StdIo
+effect LibC = builtin.Linked["c"] Time StdIo Memory
 
 fun link(fun body with LibC) with builtin.World = #inline {
     use builtin.link_library["c",]
     use builtin.declare[Time,]
     use builtin.declare[StdIo,]
+    use builtin.declare[Memory,]
     body
+}
+
+-- TODO: put these in libc/memory.lucu
+
+effect Memory = {
+    fun malloc(size size_t) ?^@heap void
+    fun calloc(num size_t, size size_t) ?^@heap void
+    fun realloc(ptr ?^@heap void, new_size size_t) ?^@heap void
+    fun free(ptr ?^@heap void)
+}
+
+fun handle_alloc(fun body with mem.Allocator[heap]) with Memory = #inline {
+    handle body with mem.Allocator[heap] {
+        fun alloc(len builtin.size, align mem.Alignment) ?mem.Pointer[heap]
+            = #transmute malloc(#transmute len)
+        fun alloc_zeroed(len builtin.size, align mem.Alignment) ?mem.Pointer[heap]
+            = #transmute calloc(1, #transmute len)
+        fun free(ptr mem.Pointer[heap], len builtin.size, align mem.Alignment)
+            = free(#transmute ptr)
+        fun resize(
+            ptr mem.Pointer[heap],
+            len builtin.size,
+            align mem.Alignment,
+            new_len builtin.size,
+        ) bool = false
+        fun remap(
+            ptr mem.Pointer[heap],
+            len builtin.size,
+            align mem.Alignment,
+            new_len builtin.size,
+        ) ?mem.Pointer[heap] = #transmute realloc(#transmute ptr, #transmute new_len)
+    }
 }
 
 -- TODO: put these in libc/time.lucu
@@ -41,7 +75,7 @@ effect StdIo = {
     fun puts[r](str str[r]) int
 }
 
-fun stdio(fun body with io.StdIo) with StdIo = #inline handle body with io.StdIo {
+fun handle_stdio(fun body with io.StdIo) with StdIo = #inline handle body with io.StdIo {
     fun stdin(fun body with io.Source) = handle body with io.Source {
         fun read[#write r](bytes builtin.str[r]) builtin.size = {
             let buffer ^@r void = #transmute bytes[0]

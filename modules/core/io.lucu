@@ -49,8 +49,29 @@ fun writeln with Sink Fail = #inline {
 }
 
 fun write_int(n int) with Sink Fail = #inline {
-    let buf ^[21]i8 = use regions.ref(---)
+    let buf ^[_INT_CHARS]i8 = use regions.ref(---)
     write_all(_show_int(n, buf))
+}
+
+-- maximum of 20 characters for a 64 bit unsigned integer
+const _UINT_CHARS size = 20
+
+fun write_uint(n uint) with Sink Fail = #inline {
+    let buf ^[_UINT_CHARS]i8 = use regions.ref(---)
+    let remaining = use regions.ref(n)
+
+    let start size = handle {
+        for(_UINT_CHARS, 0) { current ->
+            buf[current]^ = '0' + #trunc (remaining^ % 10)
+            remaining^ /= 10
+            if remaining^ == 0 {
+                raise current
+            }
+        }
+        unreachable
+    }
+
+    write_all(buf[start..])
 }
 
 fun print[r](bytes str[r]) with StdIo = {

@@ -1,16 +1,36 @@
 import "builtin:regions"
 import "libc:" c
 import "core:io"
+import "core:fmt"
+import "core:mem"
 
 fun main with World = #inline {
     use c.link
-    use c.stdio
+    use c.handle_stdio
+    use io.stdout
 
-    io.print("Hello from C!")
-    io.println
+    -- test printing
+    try fmt.write("Hello from C!")
+    try fmt.writeln
 
+    -- test getting the time
     let time_ptr ^c.time_t = use regions.ref(0)
     discard c.time(some(time_ptr))
     let time_str = c.ctime(time_ptr)
-    discard c.puts(time_str)
+    try fmt.write(time_str)
+
+    -- test memory allocation
+    use c.handle_alloc
+    let mptr = mem.alloc_zeroed[heap,](1, 0)
+    if mptr { ptr ->
+        try fmt.write("allocated: yes")
+        try fmt.writeln
+        try fmt.write("    value: ")
+        try fmt.write(ptr^)
+        try fmt.writeln
+        mem.free(ptr, 1, 0)
+    } else {
+        try fmt.write("allocated: no")
+        try fmt.writeln
+    }
 }

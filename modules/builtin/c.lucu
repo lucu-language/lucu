@@ -4,6 +4,15 @@ type char = #intrinsic
 type schar = i8
 type uchar = u8
 
+fun switch_sign(i char, fun signed(i schar), fun unsigned(i uchar)) = #inline {
+    let complement char = ~0
+    if complement < 0 {
+        signed(#transmute i)
+    } else {
+        unsigned(#transmute i)
+    }
+}
+
 type short = #intrinsic
 type ushort = #intrinsic
 

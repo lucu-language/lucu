@@ -1,0 +1,14 @@
+-- stored as a power of two
+type Alignment = u8
+
+-- raw pointer without a pointee type
+type Pointer[r] = ^@r i8
+
+-- TODO: this effect is very unsafe to use, notate that somewhere
+effect Allocator[r] = {
+    fun alloc(len size, align Alignment) ?Pointer[r]
+    fun alloc_zeroed(len size, align Alignment) ?Pointer[r]
+    fun free(ptr Pointer[r], len size, align Alignment)
+    fun resize(ptr Pointer[r], len size, align Alignment, new_len size) bool
+    fun remap(ptr Pointer[r], len size, align Alignment, new_len size) ?Pointer[r]
+}

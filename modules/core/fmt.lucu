@@ -28,9 +28,67 @@ handle[r] Show[str[r]] {
     }
 }
 
+handle Show[i8] {
+    fun write(i i8) with io.Sink Fail = {
+        io.write_int(#ext i)
+    }
+}
+
+handle Show[i16] {
+    fun write(i i16) with io.Sink Fail = {
+        io.write_int(#ext i)
+    }
+}
+
+-- TODO: i32, i64
+
+handle Show[size] {
+    fun write(i size) with io.Sink Fail = {
+        io.write_int(#ext i)
+    }
+}
+
+handle Show[addr] {
+    fun write(i addr) with io.Sink Fail = {
+        io.write_int(#ext i)
+    }
+}
+
 handle Show[int] {
     fun write(i int) with io.Sink Fail = {
         io.write_int(i)
+    }
+}
+
+handle Show[u8] {
+    fun write(i u8) with io.Sink Fail = {
+        io.write_uint(#ext i)
+    }
+}
+
+handle Show[u16] {
+    fun write(i u16) with io.Sink Fail = {
+        io.write_uint(#ext i)
+    }
+}
+
+-- TODO: u32, u64
+
+handle Show[usize] {
+    fun write(i usize) with io.Sink Fail = {
+        io.write_uint(#ext i)
+    }
+}
+
+handle Show[uaddr] {
+    fun write(i uaddr) with io.Sink Fail = {
+        io.write_uint(#ext i)
+    }
+}
+
+handle Show[uint] {
+    fun write(i uint) with io.Sink Fail = {
+        io.write_uint(i)
     }
 }
 
@@ -46,12 +104,6 @@ handle[r] Show[cstr[r]] {
     }
 }
 
-handle[r] Show[c.str[r]] {
-    fun write(s c.str[r]) with io.Sink Fail = {
-        write(cstr_to_str[r,](#transmute s))
-    }
-}
-
 handle Show[SourceLocation] {
     fun write(loc SourceLocation) with io.Sink Fail = {
         write(loc.path)
@@ -59,5 +111,71 @@ handle Show[SourceLocation] {
         write(loc.line)
         write(":")
         write(loc.column)
+    }
+}
+
+-- c types
+
+handle[r] Show[c.str[r]] {
+    fun write(s c.str[r]) with io.Sink Fail = {
+        write(cstr_to_str[r,](#transmute s))
+    }
+}
+
+handle Show[c.char] {
+    fun write(i c.char) with io.Sink Fail = {
+        c.switch_sign(i, { i ->
+            io.write_int(#ext i)
+        }, { i ->
+            io.write_uint(#ext i)
+        })
+    }
+}
+
+handle Show[c.short] {
+    fun write(i c.short) with io.Sink Fail = {
+        io.write_int(#ext i)
+    }
+}
+
+handle Show[c.int] {
+    fun write(i c.int) with io.Sink Fail = {
+        io.write_int(#ext i)
+    }
+}
+
+handle Show[c.long] {
+    fun write(i c.long) with io.Sink Fail = {
+        io.write_int(#ext i)
+    }
+}
+
+handle Show[c.longlong] {
+    fun write(i c.longlong) with io.Sink Fail = {
+        io.write_int(#ext i)
+    }
+}
+
+handle Show[c.ushort] {
+    fun write(i c.ushort) with io.Sink Fail = {
+        io.write_uint(#ext i)
+    }
+}
+
+handle Show[c.uint] {
+    fun write(i c.uint) with io.Sink Fail = {
+        io.write_uint(#ext i)
+    }
+}
+
+handle Show[c.ulong] {
+    fun write(i c.ulong) with io.Sink Fail = {
+        io.write_uint(#ext i)
+    }
+}
+
+handle Show[c.ulonglong] {
+    fun write(i c.ulonglong) with io.Sink Fail = {
+        io.write_uint(#ext i)
     }
 }

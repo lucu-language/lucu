@@ -33,4 +33,19 @@ fun main with World = #inline {
         try fmt.write("allocated: no")
         try fmt.writeln
     }
+
+    -- test vector push
+    let vec ^mem.Vec[heap, u32] = use regions.ref(---)
+    try mem.vec_make(vec, 0)
+    try mem.vec_push(vec, 69)
+    try mem.vec_push(vec, 420)
+    try fmt.write("vec[0]: ")
+    let elem u16 = #trunc mem.vec_elem(vec, 0)^
+    try fmt.write(elem)
+    try fmt.writeln
+    try fmt.write("vec[1]: ")
+    let elem u16 = #trunc mem.vec_elem(vec, 1)^
+    try fmt.write(elem)
+    try fmt.writeln
+    mem.vec_destroy(vec)
 }

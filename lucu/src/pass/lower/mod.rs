@@ -180,7 +180,7 @@ impl<'a, 'b> Lower<'a, 'b> {
             namespace,
         }).at(self.module, &span).into())
     }
-    fn apply_sig(&mut self, sig: FunctionSignature, effect: Option<Effect>, ast: Option<&ast::GenericArguments>) -> Result<(FunctionSignature, Option<Effect>, Arc<[GenericArgument]>)> {
+    fn apply_sig(&mut self, sig: FunctionSignature, ast: Option<&ast::GenericArguments>) -> Result<(FunctionSignature, Arc<[GenericArgument]>)> {
         match ast {
             Some(ast) => {
                 let sig_val = self.tt[sig].clone();
@@ -200,13 +200,9 @@ impl<'a, 'b> Lower<'a, 'b> {
                         implicit_regions: sig_val.implicit_regions,
                         params: sig_val.params.subst(self.tt, 0, &args),
                         thunk: sig_val.thunk.subst(self.tt, 0, &args),
-                    }), effect.map(|e| {
-                        let EffectEnum::Item(i) = &self.tt[e] else { panic!("ICE: function's parent effect is not an item") };
-                        let effect_arg_count = i.apply.as_ref().map(|args| args.len()).unwrap_or(0);
-                        e.subst(self.tt, 0, &args[0..effect_arg_count])
                     }), args))
             },
-            None => Result::new((sig, effect, Arc::new([]))),
+            None => Result::new((sig, Arc::new([]))),
         }
     }
     fn apply(

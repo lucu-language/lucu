@@ -1,3 +1,5 @@
+import "builtin:regions"
+
 -- stored as a power of two
 type Alignment = u8
 
@@ -12,3 +14,67 @@ effect Allocator[r] = {
     fun resize(ptr Pointer[r], len size, align Alignment, new_len size) bool
     fun remap(ptr Pointer[r], len size, align Alignment, new_len size) ?Pointer[r]
 }
+
+-- TODO: put this somewhere else
+-- TOOD: proper generics
+type T = u32
+const SIZE_OF_T size = 4
+const ELEMENT_SIZE_OF_T size = 4
+const ALIGN_OF_T Alignment = 2
+
+type Vec[r, T] = struct(
+    _buffer ^@r []T,
+    _len size,
+)
+
+fun vec_len[#raw r](vec ^Vec[r, T]) size = #inline vec._len^
+
+fun vec_make[#raw r](vec ^#write Vec[r, T], initial_capacity size) with Allocator[r] Fail = {
+    if initial_capacity == 0 {
+        let empty_slice_addr uaddr = 1 << #ext ALIGN_OF_T
+        vec._buffer^ = slice_from_raw_parts(#transmute empty_slice_addr, 0)
+        vec._len^ = 0
+    } else if alloc[r,](ELEMENT_SIZE_OF_T * initial_capacity, ALIGN_OF_T) { ptr ->
+        vec._buffer^ = slice_from_raw_parts(#transmute ptr, initial_capacity)
+        vec._len^ = 0
+    } else {
+        fail
+    }
+}
+
+fun vec_destroy[#raw r](vec ^mut Vec[r, T]) with Allocator[r] = {
+    if len(vec._buffer^) > 0 {
+        free[r,](#transmute vec._buffer^[0], ELEMENT_SIZE_OF_T * len(vec._buffer^), ALIGN_OF_T)
+        let empty_slice_addr uaddr = 1 << #ext ALIGN_OF_T
+        vec._buffer^ = slice_from_raw_parts(#transmute empty_slice_addr, 0)
+        vec._len^ = 0
+    }
+}
+
+fun _vec_resize[#raw r](vec ^mut Vec[r, T], new_len size) with Allocator[r] Fail = {
+    if remap[r,](
+        #transmute vec._buffer^[0],
+        ELEMENT_SIZE_OF_T * len(vec._buffer^),
+        ALIGN_OF_T,
+        ELEMENT_SIZE_OF_T * new_len,
+    ) { ptr ->
+        vec._buffer^ = slice_from_raw_parts(#transmute ptr, new_len)
+    } else {
+        fail
+    }
+}
+
+fun vec_push[#write r](vec ^mut Vec[r, T], elem T) with Allocator[r] Fail = {
+    let index = vec._len^
+    if index == len(vec._buffer^) {
+        if index == 0 {
+            vec_make(vec, 1)
+        } else {
+            _vec_resize(vec, index * 2)
+        }
+    }
+    vec._buffer^[index]^ = elem
+    vec._len^ += 1
+}
+
+fun vec_elem[#raw r](vec ^Vec[r, T], index size) ^@r T = #inline vec._buffer^[index]

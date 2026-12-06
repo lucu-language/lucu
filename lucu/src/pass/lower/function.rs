@@ -525,8 +525,8 @@ impl<'a, 'scope> MuLower<'a, 'scope> {
                 NamedItemDecl::Function(sig, effect, node, def) => {
                     let module = module.clone();
                     self.lower
-                        .apply_sig(sig, effect, path.generics.as_ref())
-                        .and_then(|(sig, effect, generics)| {
+                        .apply_sig(sig, path.generics.as_ref())
+                        .and_then(|(sig, generics)| {
                             let ty = PathType::Function(sig, generics);
                             Result::new((
                                 match effect {
@@ -957,12 +957,7 @@ impl<'a, 'scope> MuLower<'a, 'scope> {
                 }
                 PathValue::Intrinsic(i) => {
                     missing_check(missing);
-                    let all_generics = generics
-                        .iter()
-                        .copied()
-                        .into_iter()
-                        .chain(mono_args.into_iter())
-                        .collect();
+                    let all_generics = generics.iter().copied().chain(mono_args).collect();
                     self.intrinsic(i, all_generics, args)
                 }
                 PathValue::EffectFunction(effect, function_index) => {
@@ -972,7 +967,7 @@ impl<'a, 'scope> MuLower<'a, 'scope> {
                     let effect_args = generics
                         .iter()
                         .copied()
-                        .chain(mono_args.into_iter())
+                        .chain(mono_args)
                         .take(item.apply.as_deref().map_or(0, |args| args.len()))
                         .collect::<Arc<_>>();
                     let effect_mono = effect.subst(self.lower.tt, 0, &effect_args);

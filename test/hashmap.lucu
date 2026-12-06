@@ -1,0 +1,43 @@
+import "builtin:regions"
+import "builtin:c"
+import "hashmap:"
+import "core:io"
+
+fun try(fun body c.int) with CallerLocation = if body != 0 then panic("failed")
+
+fun main with World io.StdIo = #inline {
+    use link_library["c",]
+    use hashmap.link
+
+    let map ^hashmap.s[static, static] = use regions.ref(---)
+    try hashmap.create(0, map)
+
+    let key1 = "hello"
+    let key2 = "world"
+
+    let val1 = use[v1] regions.ref(69)
+    let val2 = use[v2] regions.ref(420)
+
+    try hashmap.put(map, key1[0], #trunc len(key1), #transmute val1)
+    try hashmap.put(map, key2[0], #trunc len(key2), #transmute val2)
+
+    let get1 ?^@v1 int = #transmute hashmap.get(map, key1[0], #trunc len(key1))
+    let get2 ?^@v2 int = #transmute hashmap.get(map, key2[0], #trunc len(key2))
+
+    io.print("get1: ")
+    if get1 { v1 ->
+        io.print_int(v1^)
+    } else {
+        io.print("none")
+    }
+    io.println
+    io.print("get2: ")
+    if get2 { v2 ->
+        io.print_int(v2^)
+    } else {
+        io.print("none")
+    }
+    io.println
+
+    hashmap.destroy(map)
+}

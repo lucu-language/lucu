@@ -1048,6 +1048,13 @@ impl<'a, 'scope> MuLower<'a, 'scope> {
                 };
                 let effect_decl = self.effect_decl(item);
 
+                let Term::Constant(prefix) = generics[1].term() else {
+                    panic!()
+                };
+                let ConstantEnum::String(prefix) = &self.lower.tt[prefix] else {
+                    panic!()
+                };
+
                 let mu::ExpressionEnum::Abstract(_, body) =
                     self.table[args.into_iter().next().unwrap()]
                 else {
@@ -1073,7 +1080,7 @@ impl<'a, 'scope> MuLower<'a, 'scope> {
                                 self.table.lambda(
                                     self.table.insert_tuple([]),
                                     self.table.operation(mu::Operation::ForeignGlobal {
-                                        name: member.name.clone(),
+                                        name: format_compact!("{prefix}{}", member.name),
                                         ty,
                                     }),
                                 )
@@ -1084,7 +1091,7 @@ impl<'a, 'scope> MuLower<'a, 'scope> {
                                     ty.from(),
                                     self.table.call(
                                         mu::Callable::ForeignFunction {
-                                            name: member.name.clone(),
+                                            name: format_compact!("{prefix}{}", member.name),
                                             ty,
                                         },
                                         self.table[ty.from()]

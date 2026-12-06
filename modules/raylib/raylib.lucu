@@ -1,31 +1,32 @@
-import "builtin:c"
+import "builtin:"
 
 -- FIXME: once ABI lowering is fixed, make this a struct again
-fun Color(r u8, g u8, b u8, a u8) u32 = {
+fun Color(r uint8_t, g uint8_t, b uint8_t, a uint8_t) uint32_t = {
     (#ext r) | (#ext g << 8) | (#ext b << 16) | (#ext a << 24)
 }
 
 effect Raylib = {
     -- Window-related functions
-    fun InitWindow[r](width c.int, height c.int, title ?c.str[r])
+    fun InitWindow[r](width int, height int, title ?str[r])
     fun WindowShouldClose() bool
     fun CloseWindow()
 
     -- Drawing-related functions
-    fun ClearBackground(color u32)
+    fun ClearBackground(color uint32_t)
     fun BeginDrawing()
     fun EndDrawing()
 
     -- Timing-related functions
-    fun SetTargetFPS(fps c.int)
+    fun SetTargetFPS(fps int)
 
     -- Text drawing functions
-    fun DrawFPS(posX c.int, posY c.int)
-    fun DrawText[r](text c.str[r], posX c.int, posY c.int, fontSize c.int, color u32)
+    fun DrawFPS(posX int, posY int)
+    fun DrawText[r](text str[r], posX int, posY int, fontSize int, color uint32_t)
 }
 
-fun link(fun body with Linked["raylib"] Raylib) with World Linked["c"] = #inline {
-    use link_library["raylib",]
-    use declare[Raylib,]
+fun link(fun body with builtin.Linked["raylib"] Raylib)
+    with builtin.World builtin.Linked["c"] = #inline {
+    use builtin.link_library["raylib",]
+    use builtin.declare[Raylib, ""]
     body
 }

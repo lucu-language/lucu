@@ -1,0 +1,51 @@
+import "builtin:"
+
+type element_s[k, v] = struct(
+    key ?^@k void,
+    key_len uint32_t,
+    in_use int,
+    data ?^@v void,
+)
+
+type hasher_t = ?^@static void
+type comparer_t = ?^@static void
+
+type s[k, v] = struct(
+    log2_capacity uint32_t,
+    size uint32_t,
+    hasher hasher_t,
+    comparer comparer_t,
+    data ?^@heap element_s[k, v],
+)
+
+effect HashMap = {
+    fun create[#raw k, #raw v](initial_capacity uint32_t, out_hashmap ^#write s[k, v]) int
+    fun put[k, #raw v](hashmap ^mut s[k, v], key ^@k void, len uint32_t, value ^@v void) int
+    fun put_and_return_old[k, #raw v](
+        hashmap ^mut s[k, v],
+        key ^@k void,
+        len uint32_t,
+        value ^@v void,
+        out_old_value ^#write ^@v void,
+    ) int
+    fun get[k, #raw v](hashmap ^s[k, v], key ^void, len uint32_t) ?^@v void
+    fun remove[k, #raw v](hashmap ^mut s[k, v], key ^void, len uint32_t) int
+    fun remove_and_return_value[k, #raw v](
+        hashmap ^mut s[k, v],
+        key ^void,
+        len uint32_t,
+        out_value ^#write ^@v void,
+    ) int
+    fun remove_and_return_key[k, #raw v](hashmap ^mut s[k, v], key ^void, len uint32_t) ?^@k void
+    -- FIXME: these do not show up in the .so file
+    -- fun num_entries[#raw k, #raw v](hashmap ^s[k, v]) uint32_t
+    -- fun capacity[#raw k, #raw v](hashmap ^s[k, v]) uint32_t
+    fun destroy[#raw k, #raw v](hashmap ^mut s[k, v])
+}
+
+fun link(fun body with builtin.Linked["hashmap"] HashMap)
+    with builtin.World builtin.Linked["c"] = #inline {
+    use builtin.link_library["hashmap",]
+    use builtin.declare[HashMap, "hashmap_"]
+    body
+}

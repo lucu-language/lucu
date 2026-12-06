@@ -22,6 +22,7 @@ impl Library {
 
     pub const LIBC: Library = Library::const_new("libc");
     pub const RAYLIB: Library = Library::const_new("raylib");
+    pub const HASHMAP: Library = Library::const_new("hashmap");
 
     pub const fn const_new(name: &'static str) -> Self {
         Self(CompactString::const_new(name))
@@ -236,10 +237,6 @@ impl LibraryDir {
             LibraryDir::builtin(location.join("builtin")),
         );
         dirs.insert(
-            Library::LIBC,
-            LibraryDir::new(location.join("libc")).with_preamble(Module::LIBC_TYPES),
-        );
-        dirs.insert(
             Library::CORE,
             LibraryDir::new(location.join("core")).with_preamble(Module::BUILTIN),
         );
@@ -251,9 +248,18 @@ impl LibraryDir {
             Library::RUNTIME,
             LibraryDir::new(location.join("runtime")).with_preamble(Module::BUILTIN),
         );
+        // C bindings
+        dirs.insert(
+            Library::LIBC,
+            LibraryDir::new(location.join("libc")).with_preamble(Module::LIBC_TYPES),
+        );
         dirs.insert(
             Library::RAYLIB,
-            LibraryDir::new(location.join("raylib")).with_preamble(Module::BUILTIN),
+            LibraryDir::new(location.join("raylib")).with_preamble(Module::LIBC_TYPES),
+        );
+        dirs.insert(
+            Library::HASHMAP,
+            LibraryDir::new(location.join("hashmap")).with_preamble(Module::LIBC_TYPES),
         );
         dirs
     }

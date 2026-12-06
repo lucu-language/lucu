@@ -6,9 +6,9 @@ effect LibC = builtin.Linked["c"] Time StdIo Memory
 
 fun link(fun body with LibC) with builtin.World = #inline {
     use builtin.link_library["c",]
-    use builtin.declare[Time,]
-    use builtin.declare[StdIo,]
-    use builtin.declare[Memory,]
+    use builtin.declare[Time, ""]
+    use builtin.declare[StdIo, ""]
+    use builtin.declare[Memory, ""]
     body
 }
 

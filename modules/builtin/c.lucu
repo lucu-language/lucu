@@ -43,4 +43,4 @@ type str[r] = ^@r [:0]char
 
 -- OTHER --
 
-type void = struct(_opaque u8)
+type void = i8

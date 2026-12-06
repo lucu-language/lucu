@@ -205,6 +205,7 @@ enum PathValue {
     Expression(mu::Expression),
     Intrinsic(IntrinsicFunction),
     EffectFunction(Effect, u32),
+    StructConstructor,
 }
 
 impl PathValue {
@@ -520,7 +521,38 @@ impl<'a, 'scope> MuLower<'a, 'scope> {
                                 ))
                             })
                     }),
-                NamedItemDecl::Struct(_, _) => todo!("struct constructor"),
+                NamedItemDecl::Struct(kind, ref decl) => {
+                    let decl = decl.get().unwrap();
+                    let sig = self
+                        .lower
+                        .tt
+                        .insert_function_signature(FunctionSignatureValue {
+                            type_params: self.lower.tt[kind].params.clone(),
+                            implicit_regions: 0,
+                            params: Some(
+                                decl.members
+                                    .iter()
+                                    .map(|member| FunctionParameter::Data(member.ty))
+                                    .collect(),
+                            ),
+                            thunk: Thunk {
+                                returns: self.lower.tt.insert_type(TypeEnum::Item(Item {
+                                    module: module.clone(),
+                                    name: name.to_compact_string(),
+                                    apply: self.lower.dummy_args(kind),
+                                })),
+                                effect: self.lower.tt.insert_effect(EffectEnum::empty()),
+                            },
+                        });
+                    self.lower
+                        .apply_sig(sig, path.generics.as_ref())
+                        .map(|(sig, generics)| {
+                            (
+                                PathValue::StructConstructor,
+                                PathType::Function(sig, generics),
+                            )
+                        })
+                }
                 NamedItemDecl::Effect(_, _) => todo!("error"),
                 NamedItemDecl::Function(sig, effect, node, def) => {
                     let module = module.clone();
@@ -954,6 +986,13 @@ impl<'a, 'scope> MuLower<'a, 'scope> {
                 PathValue::Expression(fun) => {
                     missing_check(missing);
                     self.table.apply(fun, args)
+                }
+                PathValue::StructConstructor => {
+                    let mu_ty = self.r#type(sig_mono_val.thunk.returns);
+                    let mu::TypeEnum::Product(mu_tys) = self.table[mu_ty] else {
+                        panic!("ICE: struct constructor does not have product type");
+                    };
+                    self.table.construct(mu_tys, args)
                 }
                 PathValue::Intrinsic(i) => {
                     missing_check(missing);
@@ -1954,18 +1993,24 @@ impl<'a, 'scope> MuLower<'a, 'scope> {
                     self_inner.vars.push_front(Var::Raise(expected));
 
                     if let Some((_, handlers)) = handlers {
-                        let [(handler, _)] = handlers.elements.as_slice() else {
-                            todo!("error: not yet supported")
-                        };
-                        self_inner.lower.effect(&handler.effect).and_then(|effect| {
-                            self_inner
-                                .handler(effect, &handler.items.inner, &handler.effect)
-                                .and_then(|effect_mu| {
-                                    self_inner.vars.push_front(Var::Effect(effect));
-                                    self_inner.expression(expr, expected).map(|(e, t)| {
-                                        (self_inner.table.let_chain([effect_mu], e), t)
-                                    })
+                        let mut exprs = Vec::new();
+                        let mut result = Result::new(());
+                        for (handler, _) in handlers.elements.iter().rev() {
+                            result = result.and_then(|_| {
+                                self_inner.lower.effect(&handler.effect).and_then(|effect| {
+                                    self_inner
+                                        .handler(effect, &handler.items.inner, &handler.effect)
+                                        .map(|effect_mu| {
+                                            self_inner.vars.push_front(Var::Effect(effect));
+                                            exprs.push(effect_mu);
+                                        })
                                 })
+                            });
+                        }
+                        result.and_then(|_| {
+                            self_inner
+                                .expression(expr, expected)
+                                .map(|(e, t)| (self_inner.table.let_chain(exprs, e), t))
                         })
                     } else {
                         self_inner.expression(expr, expected)

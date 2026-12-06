@@ -1,4 +1,7 @@
 import "core:io"
+import "core:mem"
+
+effect World = Testing mem.Allocator[heap]
 
 effect Testing = {
     fun test[r](name str[r], fun body with Test)

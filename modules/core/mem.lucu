@@ -15,17 +15,18 @@ effect Allocator[r] = {
     fun remap(ptr Pointer[r], len size, align Alignment, new_len size) ?Pointer[r]
 }
 
--- TODO: put this somewhere else
--- TOOD: proper generics
-type T = u32
-const SIZE_OF_T size = 4
-const ELEMENT_SIZE_OF_T size = 4
-const ALIGN_OF_T Alignment = 2
+-- TODO: put Vec somewhere else?
 
 type Vec[r, T] = struct(
     _buffer ^@r []T,
     _len size,
 )
+
+-- TOOD: proper generics
+type T = size
+const SIZE_OF_T size = 8
+const ELEMENT_SIZE_OF_T size = 8
+const ALIGN_OF_T Alignment = 3
 
 fun vec_len[#raw r](vec ^Vec[r, T]) size = #inline vec._len^
 
@@ -78,3 +79,5 @@ fun vec_push[#write r](vec ^mut Vec[r, T], elem T) with Allocator[r] Fail = {
 }
 
 fun vec_elem[#raw r](vec ^Vec[r, T], index size) ^@r T = #inline vec._buffer^[index]
+
+fun vec_slice[#raw r](vec ^Vec[r, T]) ^@r []T = #inline vec._buffer^[..vec._len^]

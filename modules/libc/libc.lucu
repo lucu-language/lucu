@@ -21,7 +21,7 @@ effect Memory = {
     fun free(ptr ?^@heap void)
 }
 
-fun handle_alloc(fun body with mem.Allocator[heap]) with Memory = #inline {
+fun handle_allocator(fun body with mem.Allocator[heap]) with Memory = #inline {
     handle body with mem.Allocator[heap] {
         fun alloc(len builtin.size, align mem.Alignment) ?mem.Pointer[heap]
             = #transmute malloc(#transmute len)

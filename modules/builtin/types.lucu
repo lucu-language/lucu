@@ -13,20 +13,9 @@ type uint = #intrinsic
 type uaddr = #intrinsic
 type usize = #intrinsic
 
-fun UINT_MAX uint = {
-    let i int = -1
-    #transmute i
-}
-
-fun UADDR_MAX uaddr = {
-    let i addr = -1
-    #transmute i
-}
-
-fun USIZE_MAX usize = {
-    let i size = -1
-    #transmute i
-}
+fun UINT_MAX uint = #inline ~0
+fun UADDR_MAX uaddr = #inline ~0
+fun USIZE_MAX usize = #inline ~0
 
 type i8 = #intrinsic
 type i16 = #intrinsic
@@ -46,12 +35,12 @@ type int = #intrinsic
 type addr = #intrinsic
 type size = #intrinsic
 
-fun INT_MAX int = #transmute (UINT_MAX / 2)
-fun INT_MIN int = -INT_MAX - 1
-fun ADDR_MAX addr = #transmute (UADDR_MAX / 2)
-fun ADDR_MIN addr = -ADDR_MIN - 1
-fun SIZE_MAX size = #transmute (USIZE_MAX / 2)
-fun SIZE_MIN size = -SIZE_MIN - 1
+fun INT_MAX int = #inline #transmute (UINT_MAX >> 1)
+fun INT_MIN int = #inline -INT_MAX - 1
+fun ADDR_MAX addr = #inline #transmute (UADDR_MAX >> 1)
+fun ADDR_MIN addr = #inline -ADDR_MIN - 1
+fun SIZE_MAX size = #inline #transmute (USIZE_MAX >> 1)
+fun SIZE_MIN size = #inline -SIZE_MIN - 1
 
 -- other types
 

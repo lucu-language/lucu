@@ -198,7 +198,7 @@ struct UseArg<'a> {
 
 enum PathType {
     Data(Type),
-    Function(FunctionSignature, Arc<[GenericArgument]>),
+    Function(FunctionSignature, Option<Arc<[GenericArgument]>>),
 }
 
 enum PathValue {
@@ -221,7 +221,7 @@ impl From<FunctionParameter> for PathType {
     fn from(value: FunctionParameter) -> Self {
         match value {
             FunctionParameter::Data(ty) => Self::Data(ty),
-            FunctionParameter::Lambda(sig) => Self::Function(sig, Arc::new([])),
+            FunctionParameter::Lambda(sig) => Self::Function(sig, None),
             FunctionParameter::Hole => panic!("ICE: function parameter hole"),
         }
     }
@@ -545,8 +545,8 @@ impl<'a, 'scope> MuLower<'a, 'scope> {
                             },
                         });
                     self.lower
-                        .apply_sig(sig, path.generics.as_ref())
-                        .map(|(sig, generics)| {
+                        .generic_arguments(sig, path.generics.as_ref())
+                        .map(|generics| {
                             (
                                 PathValue::StructConstructor,
                                 PathType::Function(sig, generics),
@@ -557,8 +557,8 @@ impl<'a, 'scope> MuLower<'a, 'scope> {
                 NamedItemDecl::Function(sig, effect, node, def) => {
                     let module = module.clone();
                     self.lower
-                        .apply_sig(sig, path.generics.as_ref())
-                        .and_then(|(sig, generics)| {
+                        .generic_arguments(sig, path.generics.as_ref())
+                        .and_then(|generics| {
                             let ty = PathType::Function(sig, generics);
                             Result::new((
                                 match effect {
@@ -697,8 +697,12 @@ impl<'a, 'scope> MuLower<'a, 'scope> {
             let mut problems = Problems::ok();
 
             // function signature with partially applied generics
-            let PathType::Function(sig, generics) = fun_ty else {
+            let PathType::Function(base_sig, generics) = fun_ty else {
                 todo!("error")
+            };
+            let sig = match generics.as_deref() {
+                Some(generics) => base_sig.apply_explicit(self.lower.tt, generics),
+                None => base_sig,
             };
             let sig_val = &self.lower.tt[sig];
 
@@ -956,20 +960,32 @@ impl<'a, 'scope> MuLower<'a, 'scope> {
             // FIXME: check if args are subtypes of inferred params
 
             // effects
+            let all_generics = generics
+                .as_deref()
+                .iter()
+                .flat_map(|generics| generics.iter().copied())
+                .chain(mono_args)
+                .collect::<Arc<_>>();
             let location_effect_span = match call {
                 Either::Left(call) => call.span(),
                 Either::Right(path) => path.span(),
             };
             let mut missing = Vec::new();
-            for effect in sig_mono_val.thunk.effect.effects(self.lower.tt) {
-                if effect.is_marker(self.lower.tt) {
-                    if !self.has_marker_effect(effect) {
+            for base_effect in self.lower.tt[base_sig].thunk.effect.effects(self.lower.tt) {
+                // we iterate over the effects of base_sig to ensure correct effect ordering!
+                for effect in base_effect
+                    .subst(self.lower.tt, 0, &all_generics)
+                    .effects(self.lower.tt)
+                {
+                    if effect.is_marker(self.lower.tt) {
+                        if !self.has_marker_effect(effect) {
+                            missing.push(effect);
+                        }
+                    } else if let Some(e) = self.find_effect(effect, location_effect_span) {
+                        args.push(e);
+                    } else {
                         missing.push(effect);
                     }
-                } else if let Some(e) = self.find_effect(effect, location_effect_span) {
-                    args.push(e);
-                } else {
-                    missing.push(effect);
                 }
             }
             let mut missing_check = |missing: Vec<Effect>| {
@@ -996,27 +1012,25 @@ impl<'a, 'scope> MuLower<'a, 'scope> {
                 }
                 PathValue::Intrinsic(i) => {
                     missing_check(missing);
-                    let all_generics = generics.iter().copied().chain(mono_args).collect();
                     self.intrinsic(i, all_generics, args)
                 }
-                PathValue::EffectFunction(effect, function_index) => {
-                    let EffectEnum::Item(item) = &self.lower.tt[effect] else {
+                PathValue::EffectFunction(base_effect, function_index) => {
+                    let EffectEnum::Item(item) = &self.lower.tt[base_effect] else {
                         panic!("ICE: effect with body is not an item");
                     };
-                    let effect_args = generics
+                    let effect_args = all_generics
                         .iter()
                         .copied()
-                        .chain(mono_args)
                         .take(item.apply.as_deref().map_or(0, |args| args.len()))
                         .collect::<Arc<_>>();
-                    let effect_mono = effect.subst(self.lower.tt, 0, &effect_args);
-                    match self.find_effect(effect_mono, location_effect_span) {
+                    let effect = base_effect.subst(self.lower.tt, 0, &effect_args);
+                    match self.find_effect(effect, location_effect_span) {
                         Some(e) => {
                             missing_check(missing);
                             self.table.apply(self.table.member(e, function_index), args)
                         }
                         None => {
-                            missing.push(effect_mono);
+                            missing.push(effect);
                             missing_check(missing);
                             self.table.unreachable()
                         }

@@ -180,7 +180,7 @@ impl<'a, 'b> Lower<'a, 'b> {
             namespace,
         }).at(self.module, &span).into())
     }
-    fn apply_sig(&mut self, sig: FunctionSignature, ast: Option<&ast::GenericArguments>) -> Result<(FunctionSignature, Arc<[GenericArgument]>)> {
+    fn generic_arguments(&mut self, sig: FunctionSignature, ast: Option<&ast::GenericArguments>) -> Result<Option<Arc<[GenericArgument]>>> {
         match ast {
             Some(ast) => {
                 let sig_val = self.tt[sig].clone();
@@ -194,15 +194,9 @@ impl<'a, 'b> Lower<'a, 'b> {
                     .map(|(param, arg)| {
                         self.generic_argument(param, arg)
                     })
-                    .collect::<Result<Arc<_>>>()
-                    .map(|args| (self.tt.insert_function_signature(FunctionSignatureValue {
-                        type_params: None,
-                        implicit_regions: sig_val.implicit_regions,
-                        params: sig_val.params.subst(self.tt, 0, &args),
-                        thunk: sig_val.thunk.subst(self.tt, 0, &args),
-                    }), args))
+                    .collect::<Result<Arc<_>>>().map(Some)
             },
-            None => Result::new((sig, Arc::new([]))),
+            None => Result::new(None),
         }
     }
     fn apply(
